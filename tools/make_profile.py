@@ -49,6 +49,18 @@ PROJECTS = [
         ],
         "footer": "rust · linux, macos, windows · gpl-3.0 · built with claude code",
     },
+    {
+        "name": "hove",
+        "repo": "hove",
+        "logo": Path(__file__).parent / "assets/hove.svg",
+        # No release yet: the pill says so instead of "live".
+        "state": "in progress",
+        "lines": [
+            "one place to keep an eye on your whole homelab.",
+            "see what runs, catch what breaks, fix it from your terminal.",
+        ],
+        "footer": "python · fastapi · mariadb · docker",
+    },
 ]
 
 
