@@ -15,6 +15,7 @@ HERE = Path(__file__).parent
 AVATAR = HERE / "assets/avatar-black.png"
 FONT_BOLD = HERE / "fonts/Fredoka-SemiBold.ttf"
 FONT_REGULAR = HERE / "fonts/Fredoka-Regular.ttf"
+PHRASE = ["founding engineer at a startup.", "on the side, i build tools."]
 
 WIDTH, HEIGHT = 1200, 360
 BG = "#AA601F"
@@ -87,13 +88,12 @@ def build() -> str:
     regular = TTFont(FONT_REGULAR)
     text_x = 440
     name_d, name_end = text_path(bold, "lystriq", text_x, 130, 92)
-    phrase = ["i build clean tools,", "games and apps that work", "and that people use."]
-    lines = [text_path(regular, line, text_x, 190 + i * 38, 30)[0] for i, line in enumerate(phrase)]
-    tags, _ = text_path(regular, "19 · paris · station f · 42", text_x, 316, 24)
+    lines = [text_path(regular, line, text_x, 190 + i * 38, 30)[0] for i, line in enumerate(PHRASE)]
+    tags, _ = text_path(regular, "19 · paris · station f · 42", text_x, 202 + len(PHRASE) * 38, 24)
     image = avatar_base64(720)
     left_lid = eyelid_base64(405, 506, 76, 69)
     right_lid = eyelid_base64(591, 506, 50, 68)
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" role="img" aria-label="lystriq: i build clean tools, games and apps that work and that people use.">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" role="img" aria-label="lystriq: {' '.join(PHRASE)}">
 <style>{STYLE}</style>
 <defs>
   <clipPath id="head-clip"><path d="M0 0 H1000 V540 L680 540 L660 560 L630 580 L600 600 L560 612 L530 617 L500 615 L470 607 L430 590 L400 572 L0 572 Z"/></clipPath>

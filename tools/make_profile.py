@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from fontTools.ttLib import TTFont
 
-from make_banner import ACCENT, BG, FONT_BOLD, FONT_REGULAR, INK, MUTED, TERM_BAR, build, text_path
+from make_banner import ACCENT, BG, FONT_BOLD, FONT_REGULAR, INK, MUTED, PHRASE, TERM_BAR, build, text_path
 
 WIDTH = 1200
 PAPER = "#F6E7D4"
@@ -181,7 +181,7 @@ def panel(parts: list[str], height: float, label: str, top_gap: float = 0) -> st
 def build_profile(stats: dict) -> str:
     """Top panel: banner and projects."""
     fonts = Fonts()
-    projects = [{**p, "state": stats["releases"].get(p["repo"], "live")} for p in PROJECTS]
+    projects = [{**p, "state": stats["releases"].get(p["repo"], p.get("state", "live"))} for p in PROJECTS]
     banner = build().replace("<svg ", '<svg x="0" y="0" ', 1)
     # Straight ink rule under the banner: the avatar's cropped sleeves rest on it.
     parts = [banner, f'<line x1="0" y1="360" x2="{WIDTH}" y2="360" stroke="{INK}" stroke-width="{STROKE}"/>']
@@ -191,7 +191,7 @@ def build_profile(stats: dict) -> str:
     for project in projects:
         parts.append(sticker(y, PROJECT_HEIGHT, project_body(fonts, project)))
         y += PROJECT_HEIGHT + 44
-    label = ("lystriq: i build clean tools, games and apps that work and that people use. projects: "
+    label = ("lystriq: " + " ".join(PHRASE) + " projects: "
              + " ".join(f"{p['name']} ({p['state']}): {' '.join(p['lines'])}" for p in projects))
     return panel(parts, y + 6, label)
 
