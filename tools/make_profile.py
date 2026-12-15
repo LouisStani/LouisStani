@@ -1,48 +1,41 @@
-"""Generate the profile README images: banner and projects, then trophies.
+"""Generate the profile README and its images: header, links, about, projects, trophies.
 
-Style: every part is a sticker drawn like the avatar (thick ink outline, cream
-fill, hard shadow); trophies are ink-drawn cups standing on a shelf. Parts are separated by a
-hand-drawn wave and a tilted label.
+Style: black and white, thin lines, one red accent. Each part is its own image so it can link
+where it points (a link per badge, a project to its repository); GitHub's dark page colour is
+the background of every image, so in dark mode they read as one page.
 """
 
 import json
 import sys
-from html import escape
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from fontTools.ttLib import TTFont
+from make_banner import BLACK, MUTED, TEXT, WHITE, WIDTH, Fonts, build, svg, text, width
 
-from make_banner import ACCENT, BG, FONT_BOLD, FONT_REGULAR, INK, MUTED, PHRASE, TERM_BAR, build, text_path
+HERE = Path(__file__).parent
+STATS = HERE / "stats.json"
+MARGIN = 24
 
-WIDTH = 1200
-PAPER = "#F6E7D4"
-PAPER_TEXT = "#3A2412"
-PAPER_MUTED = "#8A5A30"
-STROKE = 5
-SHADOW = 10
-MARGIN = 48
-PROJECT_HEIGHT = 214
-SHELF_TOP = 250
-# Transparent band above the trophy panel: GitHub stacks the two images with a
-# few pixels between them anyway, so the gap is made wide enough to look meant.
-PANEL_GAP = 18
-PLANK = 24
-STATS = Path(__file__).parent / "stats.json"
-# Cup colour, letter colour and size for each rank: gold, silver, bronze, not earned yet.
-GOLD = (ACCENT, INK, 1.0)
-SILVER = (PAPER, INK, 0.9)
-BRONZE = (PAPER_MUTED, PAPER, 0.82)
-RANK_LOOK = {"SECRET": GOLD, "SSS": GOLD, "SS": GOLD, "S": GOLD, "AAA": SILVER, "AA": SILVER, "A": SILVER,
-             "B": BRONZE, "C": BRONZE, "?": BRONZE}
-LETTER_SIZE = {1: 54, 2: 44, 3: 34}
+PHRASE = ["founding engineer at a startup.", "on the side, i build tools."]
+TAGS = "19 · paris · station f · 42"
+LINKS = [
+    ("x", "https://x.com/lystriq"),
+    ("threads", "https://www.threads.com/@lystriq"),
+    ("linkedin", "https://www.linkedin.com/in/louis-stanislawek/"),
+    ("kindric", "https://github.com/LouisStani/kindric"),
+    ("hove", "https://github.com/LouisStani/hove"),
+]
+LINK_ROW_HEIGHT = 56
+CHIP_HEIGHT = 26
+CHIP_GAP = 10
+TROPHY_LINK = "https://github.com/ryo-ma/github-profile-trophy"
 
 PROJECTS = [
     {
         "name": "kindric",
         "repo": "kindric",
-        "logo": Path(__file__).parent / "assets/kindric.svg",
+        "logo": HERE / "assets/kindric.svg",
         "lines": [
             "several claude code sessions, across several accounts, side by side.",
             "split panes, tabs, and sessions that talk to each other.",
@@ -52,7 +45,7 @@ PROJECTS = [
     {
         "name": "hove",
         "repo": "hove",
-        "logo": Path(__file__).parent / "assets/hove.svg",
+        "logo": HERE / "assets/hove.svg",
         # No release yet: the pill says so instead of "live".
         "state": "in progress",
         "lines": [
@@ -62,105 +55,47 @@ PROJECTS = [
         "footer": "python · fastapi · mariadb · docker",
     },
 ]
+PROJECT_HEIGHT = 150
 
 
-class Fonts:
-    def __init__(self) -> None:
-        self.bold = TTFont(FONT_BOLD)
-        self.regular = TTFont(FONT_REGULAR)
+def heading(fonts: Fonts, label: str, y: float) -> str:
+    """Section title in spaced capitals, centred between two lines."""
+    half = width(fonts.mono_bold, label, 16, 4) / 2 + 20
+    return (f'<line x1="{MARGIN}" y1="{y - 6}" x2="{WIDTH / 2 - half:.1f}" y2="{y - 6}" stroke="{WHITE}" stroke-opacity="0.5"/>'
+            f'<line x1="{WIDTH / 2 + half:.1f}" y1="{y - 6}" x2="{WIDTH - MARGIN}" y2="{y - 6}" stroke="{WHITE}" stroke-opacity="0.5"/>'
+            + text(fonts.mono_bold, label, WIDTH / 2, y, 16, WHITE, "middle", 4))
 
 
-def text(font: TTFont, value: str, x: float, y: float, size: float, fill: str) -> str:
-    return f'<path d="{text_path(font, value, x, y, size)[0]}" fill="{fill}"/>'
+def chip_width(fonts: Fonts, label: str) -> float:
+    return round(width(fonts.mono_bold, label.upper(), 11, 1.2) + 30)
 
 
-def separator(fonts: Fonts, label: str, y: float) -> str:
-    """Hand-drawn wave across the page with a tilted label on it."""
-    waves = (WIDTH - 2 * MARGIN) // 50
-    wave = f"M{MARGIN} {y} " + " ".join(f"q 25 {-14 if i % 2 else 14} 50 0" for i in range(waves))
-    width = text_path(fonts.bold, label, 0, 0, 36)[1] + 52
-    x = MARGIN + 60
-    return (f'<path d="{wave}" fill="none" stroke="{INK}" stroke-width="{STROKE}" stroke-linecap="round"/>'
-            f'<g transform="rotate(-4 {x + width / 2} {y})">'
-            f'<rect x="{x}" y="{y - 31}" width="{width:.1f}" height="62" rx="10" fill="{ACCENT}" stroke="{INK}" stroke-width="{STROKE}"/>'
-            f'{text(fonts.bold, label, x + 26, y + 12, 36, INK)}</g>')
+def link_cells(fonts: Fonts) -> list[tuple[str, str, float, float]]:
+    """(label, url, cell width, chip x in the cell): chips grouped in the middle, the outer cells reach the edges."""
+    chips = [chip_width(fonts, label) for label, _ in LINKS]
+    left = (WIDTH - sum(chips) - CHIP_GAP * (len(chips) - 1)) / 2
+    cells = []
+    for i, ((label, url), chip) in enumerate(zip(LINKS, chips)):
+        start = 0 if i == 0 else left - CHIP_GAP / 2
+        end = WIDTH if i == len(chips) - 1 else left + chip + CHIP_GAP / 2
+        cells.append((label, url, end - start, left - start))
+        left += chip + CHIP_GAP
+    return cells
 
 
-def state_pill(fonts: Fonts, state: str, right: float, baseline: float) -> str:
-    width = text_path(fonts.bold, state, 0, 0, 24)[1] + 36
-    x = right - width
-    if state == "live" or state.startswith("v"):
-        return (f'<rect x="{x:.1f}" y="{baseline - 28}" width="{width:.1f}" height="38" rx="19" fill="{ACCENT}" stroke="{INK}" stroke-width="3"/>'
-                + text(fonts.bold, state, x + 18, baseline, 24, INK))
-    return (f'<rect x="{x:.1f}" y="{baseline - 28}" width="{width:.1f}" height="38" rx="19" fill="none" stroke="{PAPER_MUTED}" stroke-width="2.5"/>'
-            + text(fonts.bold, state, x + 18, baseline, 24, PAPER_MUTED))
+def link_chip(fonts: Fonts, label: str, cell: float, x: float) -> str:
+    chip = chip_width(fonts, label)
+    y = 18
+    body = (f'<rect x="{x + 0.5:.1f}" y="{y + 0.5}" width="{chip - 1}" height="{CHIP_HEIGHT - 1}" fill="{BLACK}" stroke="#3A3A3A"/>'
+            + text(fonts.mono_bold, label.upper(), x + chip / 2, y + 17.5, 11, WHITE, "middle", 1.2))
+    return svg(cell, LINK_ROW_HEIGHT, body, label)
 
 
-def centered(font: TTFont, value: str, cx: float, y: float, size: float, fill: str) -> str:
-    width = text_path(font, value, 0, 0, size)[1]
-    return text(font, value, cx - width / 2, y, size, fill)
-
-
-def sticker(y: float, height: float, body: str) -> str:
-    """Cream sticker with an ink outline and a hard shadow."""
-    x, width = MARGIN, WIDTH - 2 * MARGIN - SHADOW
-    return (f'<rect x="{x + SHADOW}" y="{y + SHADOW}" width="{width}" height="{height}" rx="22" fill="{INK}"/>'
-            f'<rect x="{x}" y="{y}" width="{width}" height="{height}" rx="22" fill="{PAPER}" stroke="{INK}" stroke-width="{STROKE}"/>'
-            f'<g transform="translate({x} {y})">{body}</g>')
-
-
-def cup(fill: str, shadow: bool) -> str:
-    """Trophy cup whose foot rests on y = 0; `shadow` draws its flat silhouette, without handles."""
-    stroke = "none" if shadow else INK
-    parts = [
-        f'<path d="M-56 -140 H56 V-112 Q56 -56 0 -44 Q-56 -56 -56 -112 Z" fill="{fill}" stroke="{stroke}" stroke-width="{STROKE}" stroke-linejoin="round"/>',
-        f'<rect x="-62" y="-152" width="124" height="16" rx="7" fill="{fill}" stroke="{stroke}" stroke-width="{STROKE}"/>',
-        f'<path d="M-9 -46 H9 L13 -18 H-13 Z" fill="{fill}" stroke="{stroke}" stroke-width="{STROKE}" stroke-linejoin="round"/>',
-        f'<rect x="-40" y="-20" width="80" height="20" rx="5" fill="{fill}" stroke="{stroke}" stroke-width="{STROKE}"/>',
-    ]
-    if not shadow:
-        parts.insert(0, f'<path d="M-54 -126 C-98 -126 -98 -72 -40 -66 M54 -126 C98 -126 98 -72 40 -66" fill="none" stroke="{INK}" stroke-width="8" stroke-linecap="round"/>')
-        parts.insert(2, '<path d="M-38 -126 Q-41 -88 -22 -64" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="7" stroke-linecap="round"/>')
-    return "".join(parts)
-
-
-def sparkle(x: float, y: float, size: float) -> str:
-    k = size * 0.22
-    d = (f"M{x} {y - size} Q{x + k} {y - k} {x + size} {y} Q{x + k} {y + k} {x} {y + size} "
-         f"Q{x - k} {y + k} {x - size} {y} Q{x - k} {y - k} {x} {y - size} Z")
-    return f'<path d="{d}" fill="{ACCENT}" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>'
-
-
-def plaque(fonts: Fonts, name: str) -> str:
-    """Dark name plate under a cup, sized to its text, bottom on y = 0."""
-    width = text_path(fonts.bold, name, 0, 0, 20)[1] + 30
-    return (f'<rect x="{-width / 2 + 6}" y="-32" width="{width}" height="38" rx="7" fill="{INK}"/>'
-            f'<rect x="{-width / 2}" y="-38" width="{width}" height="38" rx="7" fill="{INK}" stroke="{TERM_BAR}" stroke-width="2"/>'
-            + centered(fonts.bold, name, 0, -12, 20, PAPER))
-
-
-def trophy(fonts: Fonts, rank: str, name: str, cx: float, shelf: float) -> str:
-    fill, letter, scale = RANK_LOOK[rank]
-    shine = sparkle(-96, -166, 18) + sparkle(88, -190, 13) + sparkle(104, -116, 10) if RANK_LOOK[rank] == GOLD else ""
-    return (f'<g transform="translate({cx} {shelf})">{plaque(fonts, name)}'
-            f'<g transform="translate(0 -38) scale({scale})">'
-            f'<g transform="translate(7 7)">{cup(INK, True)}</g>{cup(fill, False)}{shine}'
-            + centered(fonts.bold, rank, 0, -76, LETTER_SIZE.get(len(rank), 26), letter)
-            + '</g></g>')
-
-
-def trophies(fonts: Fonts, y: float, earned: list[dict]) -> str:
-    """Trophy shelf: cups on a dark plank, each title written under its cup."""
-    step = (WIDTH - 2 * MARGIN) / len(earned)
-    shelf = y + SHELF_TOP
-    left, right = MARGIN, WIDTH - MARGIN - SHADOW
-    plank = (f'<rect x="{left + SHADOW}" y="{shelf + SHADOW}" width="{right - left}" height="{PLANK}" rx="6" fill="{INK}"/>'
-             f'<rect x="{left}" y="{shelf}" width="{right - left}" height="{PLANK}" rx="6" fill="{TERM_BAR}" stroke="{INK}" stroke-width="{STROKE}"/>')
-    cups = "".join(trophy(fonts, t["rank"], t["name"], MARGIN + step * (i + 0.5), shelf) for i, t in enumerate(earned))
-    captions = "".join(centered(fonts.bold, t["value"], MARGIN + step * (i + 0.5), shelf + PLANK + 46, 25, PAPER)
-                       + centered(fonts.regular, t["title"], MARGIN + step * (i + 0.5), shelf + PLANK + 76, 20, MUTED)
-                       for i, t in enumerate(earned))
-    return plank + cups + captions
+def about(fonts: Fonts) -> str:
+    body = [heading(fonts, "ABOUT ME", 54)]
+    body += [text(fonts.sans, line, WIDTH / 2, 106 + i * 26, 17, TEXT, "middle") for i, line in enumerate(PHRASE)]
+    body.append(text(fonts.mono, TAGS, WIDTH / 2, 168, 14, "#9A9A9A", "middle"))
+    return svg(WIDTH, 200, "".join(body), " ".join(PHRASE) + " " + TAGS)
 
 
 def logo(path: Path, x: float, y: float, size: float) -> str:
@@ -169,60 +104,107 @@ def logo(path: Path, x: float, y: float, size: float) -> str:
     return f'<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="0 0 512 512">{inner}</svg>'
 
 
-def project_body(fonts: Fonts, project: dict) -> str:
-    inner = WIDTH - 2 * MARGIN - SHADOW
-    left = 196
-    lines = "".join(text(fonts.regular, line, left, 114 + i * 34, 24, PAPER_TEXT) for i, line in enumerate(project["lines"]))
-    return (logo(project["logo"], 36, 40, 134)
-            + text(fonts.bold, project["name"], left, 74, 46, INK)
-            + state_pill(fonts, project["state"], inner - 36, 66)
-            + lines + text(fonts.regular, project["footer"], left, 186, 21, PAPER_MUTED))
+def state_pill(fonts: Fonts, state: str, right: float, top: float) -> str:
+    """Release tag filled in white; anything else ("in progress") outlined."""
+    pill = width(fonts.mono_bold, state, 12) + 26
+    x = right - pill
+    filled = state.startswith("v")
+    return (f'<rect x="{x:.1f}" y="{top}" width="{pill:.1f}" height="24" rx="12" fill="{WHITE if filled else "none"}" stroke="{WHITE}"/>'
+            + text(fonts.mono_bold, state, x + pill / 2, top + 16.5, 12, BLACK if filled else WHITE, "middle"))
 
 
-def panel(parts: list[str], height: float, label: str, top_gap: float = 0) -> str:
-    """Brown rounded panel with an ink frame; `top_gap` leaves a transparent band above it."""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height + top_gap}" width="{WIDTH}" height="{height + top_gap}" role="img" aria-label="{escape(label)}">'
-            f'<g transform="translate(0 {top_gap})">'
-            f'<rect x="{STROKE / 2}" y="{STROKE / 2}" width="{WIDTH - STROKE}" height="{height - STROKE}" rx="28" fill="{BG}"/>'
-            f'<clipPath id="page"><rect width="{WIDTH}" height="{height}" rx="28"/></clipPath>'
-            f'<g clip-path="url(#page)">{"".join(parts)}</g>'
-            f'<rect x="{STROKE / 2}" y="{STROKE / 2}" width="{WIDTH - STROKE}" height="{height - STROKE}" rx="28" fill="none" stroke="{INK}" stroke-width="{STROKE + 1}"/>'
-            '</g></svg>\n')
+def project(fonts: Fonts, item: dict, first: bool) -> str:
+    """A project card; the first one carries the PROJECTS title above it."""
+    top = 66 if first else 6
+    body = [heading(fonts, "PROJECTS", 36)] if first else []
+    body += [
+        f'<rect x="{MARGIN + 0.5}" y="{top + 0.5}" width="{WIDTH - 2 * MARGIN - 1}" height="{PROJECT_HEIGHT - 1}" fill="{BLACK}" stroke="{WHITE}"/>',
+        logo(item["logo"], MARGIN + 20, top + 24, 92),
+        text(fonts.mono_bold, item["name"], 160, top + 50, 24, WHITE),
+        state_pill(fonts, item["state"], WIDTH - MARGIN - 20, top + 30),
+    ]
+    body += [text(fonts.sans, line, 160, top + 82 + i * 22, 14.5, "#D6D6D6") for i, line in enumerate(item["lines"])]
+    body.append(text(fonts.mono, item["footer"], 160, top + 132, 12, MUTED))
+    label = f"{item['name']} ({item['state']}): {' '.join(item['lines'])}"
+    return svg(WIDTH, top + PROJECT_HEIGHT + 12, "".join(body), label)
 
 
-def build_profile(stats: dict) -> str:
-    """Top panel: banner and projects."""
+def cup(cx: float, top: float, rank: str, fonts: Fonts) -> str:
+    """Line-drawn trophy with its rank inside: filled white for S and above, outlined below."""
+    full = rank in ("S", "SS", "SSS", "SECRET")
+    bowl = (f"M{cx - 22},{top} H{cx + 22} V{top + 16} Q{cx + 22},{top + 38} {cx},{top + 40} "
+            f"Q{cx - 22},{top + 38} {cx - 22},{top + 16} Z")
+    handles = (f"M{cx - 22},{top + 6} H{cx - 30} Q{cx - 34},{top + 6} {cx - 34},{top + 12} Q{cx - 34},{top + 24} {cx - 20},{top + 27} "
+               f"M{cx + 22},{top + 6} H{cx + 30} Q{cx + 34},{top + 6} {cx + 34},{top + 12} Q{cx + 34},{top + 24} {cx + 20},{top + 27} "
+               f"M{cx},{top + 40} V{top + 50}")
+    size = {1: 17, 2: 13, 3: 10}.get(len(rank), 8)
+    return (f'<path d="{bowl}" fill="{WHITE if full else "none"}" stroke="{WHITE}" stroke-width="1.6" stroke-linejoin="round"/>'
+            f'<path d="{handles}" fill="none" stroke="{WHITE}" stroke-width="1.6" stroke-linecap="round"/>'
+            f'<rect x="{cx - 13}" y="{top + 50}" width="26" height="6" fill="none" stroke="{WHITE}" stroke-width="1.6"/>'
+            f'<rect x="{cx - 18}" y="{top + 56}" width="36" height="5" fill="{WHITE}"/>'
+            + text(fonts.mono_bold, rank, cx, top + 19 + size / 2.4, size, BLACK if full else WHITE, "middle"))
+
+
+def trophies(fonts: Fonts, earned: list[dict]) -> str:
+    """A shelf of trophy cards: cup and rank, title, number, what the number counts."""
+    top, card, gap = 80, 206, 10
+    step = (WIDTH - 2 * MARGIN - gap * (len(earned) - 1)) / len(earned)
+    body = [heading(fonts, "STATISTICS", 50)]
+    for i, trophy in enumerate(earned):
+        x = MARGIN + (step + gap) * i
+        cx = x + step / 2
+        body += [
+            f'<rect x="{x + 0.5:.1f}" y="{top + 0.5}" width="{step - 1:.1f}" height="{card - 1}" fill="{BLACK}" stroke="{WHITE}"/>',
+            cup(cx, top + 26, trophy["rank"], fonts),
+            text(fonts.mono_bold, trophy["title"].upper(), cx, top + 116, 10.5, "#BDBDBD", "middle", 1.0),
+            text(fonts.mono_bold, trophy["number"], cx, top + 156, 30, WHITE, "middle"),
+            text(fonts.sans, trophy["detail"], cx, top + 180, 12, MUTED, "middle"),
+        ]
+    label = "github trophies: " + ", ".join(
+        f"{t['title']} ({t['rank']}): {t['number']} {t['detail']}" for t in earned) + "."
+    return svg(WIDTH, top + card + 24, "".join(body), label)
+
+
+def alt(image: str) -> str:
+    """The aria-label of a generated image, reused as its alt text in the README."""
+    start = image.index('aria-label="') + len('aria-label="')
+    return image[start:image.index('"', start)]
+
+
+def build_all(stats: dict) -> tuple[dict[str, str], str]:
+    """Return the images by file name, and the README that shows them."""
     fonts = Fonts()
     projects = [{**p, "state": stats["releases"].get(p["repo"], p.get("state", "live"))} for p in PROJECTS]
-    banner = build().replace("<svg ", '<svg x="0" y="0" ', 1)
-    # Straight ink rule under the banner: the avatar's cropped sleeves rest on it.
-    parts = [banner, f'<line x1="0" y1="360" x2="{WIDTH}" y2="360" stroke="{INK}" stroke-width="{STROKE}"/>']
-    y = 360 + 70
-    parts.append(separator(fonts, "projects", y))
-    y += 70
-    for project in projects:
-        parts.append(sticker(y, PROJECT_HEIGHT, project_body(fonts, project)))
-        y += PROJECT_HEIGHT + 44
-    label = ("lystriq: " + " ".join(PHRASE) + " projects: "
-             + " ".join(f"{p['name']} ({p['state']}): {' '.join(p['lines'])}" for p in projects))
-    return panel(parts, y + 6, label)
-
-
-def build_trophies(stats: dict) -> str:
-    """Bottom panel: the trophy shelf, a separate image so it can link elsewhere."""
-    fonts = Fonts()
-    parts = [separator(fonts, "trophies", 70), trophies(fonts, 146, stats["trophies"])]
-    label = "trophies: " + ", ".join(f"{t['name']} {t['rank']} ({t['title']}, {t['value']})" for t in stats["trophies"]) + "."
-    return panel(parts, 146 + SHELF_TOP + PLANK + 106, label, top_gap=PANEL_GAP)
+    images = {"header.svg": build(fonts), "about.svg": about(fonts)}
+    row = []
+    for label, url, cell, x in link_cells(fonts):
+        name = f"link-{label}.svg"
+        images[name] = link_chip(fonts, label, cell, x)
+        # Percentages rounded down so the row never adds up to more than 100% and wraps.
+        percent = int(cell / WIDTH * 100000) / 1000
+        row.append(f'<a href="{url}"><img src="assets/{name}" alt="{label}" width="{percent}%"></a>')
+    lines = [f'<img src="assets/header.svg" alt="{alt(images["header.svg"])}" width="100%">', "".join(row),
+             f'<img src="assets/about.svg" alt="{alt(images["about.svg"])}" width="100%">']
+    for i, item in enumerate(projects):
+        name = f"project-{item['repo']}.svg"
+        images[name] = project(fonts, item, i == 0)
+        lines.append(f'<a href="https://github.com/LouisStani/{item["repo"]}"><img src="assets/{name}" alt="{alt(images[name])}" width="100%"></a>')
+    images["trophies.svg"] = trophies(fonts, stats["trophies"])
+    lines.append(f'<a href="{TROPHY_LINK}"><img src="assets/trophies.svg" alt="{alt(images["trophies.svg"])}" width="100%"></a>')
+    # One HTML block: GitHub would wrap a line that starts with <img> in a <p> and its margin.
+    return images, "<div>\n" + "\n".join(lines) + "\n</div>\n"
 
 
 def main() -> None:
-    """Usage: make_profile.py <profile.svg> <trophies.svg> [stats.json]"""
+    """Usage: make_profile.py <assets dir> <README.md> [stats.json]"""
     if len(sys.argv) < 3:
         raise SystemExit(main.__doc__)
     stats = json.loads((Path(sys.argv[3]) if len(sys.argv) > 3 else STATS).read_text())
-    Path(sys.argv[1]).write_text(build_profile(stats))
-    Path(sys.argv[2]).write_text(build_trophies(stats))
+    images, readme = build_all(stats)
+    out = Path(sys.argv[1])
+    for name, image in images.items():
+        (out / name).write_text(image)
+    Path(sys.argv[2]).write_text(readme)
 
 
 if __name__ == "__main__":

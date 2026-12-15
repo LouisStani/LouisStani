@@ -7,25 +7,36 @@
       "rank": "S",
       "name": "commits",
       "title": "super committer",
-      "value": "1,600+ in 12 months"
-    },
-    {
-      "rank": "A",
-      "name": "experience",
-      "title": "intermediate dev",
-      "value": "since 2022"
+      "number": "1,600+",
+      "detail": "commits in 12 months"
     },
     {
       "rank": "S",
       "name": "pull requests",
       "title": "super puller",
-      "value": "280+ opened"
+      "number": "280+",
+      "detail": "pull requests opened"
+    },
+    {
+      "rank": "C",
+      "name": "stars",
+      "title": "first star",
+      "number": "3",
+      "detail": "stars on my projects"
     },
     {
       "rank": "A",
       "name": "repositories",
       "title": "high repo creator",
-      "value": "20 owned"
+      "number": "20",
+      "detail": "repositories owned"
+    },
+    {
+      "rank": "A",
+      "name": "experience",
+      "title": "intermediate dev",
+      "number": "2022",
+      "detail": "on github since then"
     }
   ]
 }

@@ -34,6 +34,9 @@ PULL_REQUESTS = [("SSS", "god puller", 1000), ("SS", "deep puller", 500), ("S", 
 REPOSITORIES = [("SSS", "god repo creator", 50), ("SS", "deep repo creator", 45), ("S", "super repo creator", 40),
                 ("AAA", "ultra repo creator", 35), ("AA", "hyper repo creator", 30), ("A", "high repo creator", 20),
                 ("B", "middle repo creator", 10), ("C", "first repository", 1)]
+STARS = [("SSS", "super stargazer", 2000), ("SS", "high stargazer", 700), ("S", "stargazer", 200),
+         ("AAA", "super star", 100), ("AA", "high star", 50), ("A", "you are a star", 30),
+         ("B", "middle star", 10), ("C", "first star", 1)]
 
 QUERY = """
 query($login: String!) {
@@ -43,7 +46,7 @@ query($login: String!) {
     pullRequests(first: 1) { totalCount }
     repositories(first: 50, ownerAffiliations: OWNER, orderBy: {direction: DESC, field: STARGAZERS}) {
       totalCount
-      nodes { createdAt }
+      nodes { createdAt stargazerCount }
     }
   }
   %s
@@ -96,12 +99,12 @@ def rounded(count: int) -> str:
     return f"{floor:,}+" if floor != count else f"{count:,}"
 
 
-def ranked(name: str, score: int, table: list[tuple[str, str, int]], value: str) -> dict:
-    """Trophy as the profile shows it; `value` is the number behind it, written for people."""
+def ranked(name: str, score: int, table: list[tuple[str, str, int]], number: str, detail: str) -> dict:
+    """Trophy as the profile shows it: `number` written for people, `detail` says what it counts."""
     for rank, title, minimum in table:
         if score >= minimum:
-            return {"rank": rank, "name": name, "title": title, "value": value}
-    return {"rank": "?", "name": name, "title": "not yet", "value": value}
+            return {"rank": rank, "name": name, "title": title, "number": number, "detail": detail}
+    return {"rank": "?", "name": name, "title": "not yet", "number": number, "detail": detail}
 
 
 def build_stats(data: dict, now: datetime) -> tuple[dict, dict]:
@@ -112,19 +115,23 @@ def build_stats(data: dict, now: datetime) -> tuple[dict, dict]:
         "commits": contributions["totalCommitContributions"] + contributions["restrictedContributionsCount"],
         "experience": experience_score(user, now),
         "pull requests": user["pullRequests"]["totalCount"],
+        # As the trophy counts them: stars of the 50 most starred repositories owned.
+        "stars": sum(n["stargazerCount"] for n in user["repositories"]["nodes"]),
         "repositories": user["repositories"]["totalCount"],
     }
-    tables = {"commits": COMMITS, "experience": EXPERIENCE, "pull requests": PULL_REQUESTS, "repositories": REPOSITORIES}
+    tables = {"commits": COMMITS, "pull requests": PULL_REQUESTS, "stars": STARS, "repositories": REPOSITORIES,
+              "experience": EXPERIENCE}
     # Commit contributions cover the last 12 months (GitHub's default window).
     values = {
-        "commits": f"{rounded(scores['commits'])} in 12 months",
-        "experience": f"since {earliest_date(user).year}",
-        "pull requests": f"{rounded(scores['pull requests'])} opened",
-        "repositories": f"{rounded(scores['repositories'])} owned",
+        "commits": (rounded(scores["commits"]), "commits in 12 months"),
+        "pull requests": (rounded(scores["pull requests"]), "pull requests opened"),
+        "stars": (rounded(scores["stars"]), "stars on my projects"),
+        "repositories": (rounded(scores["repositories"]), "repositories owned"),
+        "experience": (str(earliest_date(user).year), "on github since then"),
     }
     releases = {repo: data[f"r{i}"]["latestRelease"]["tagName"]
                 for i, repo in enumerate(RELEASE_REPOS) if data[f"r{i}"] and data[f"r{i}"]["latestRelease"]}
-    return {"releases": releases, "trophies": [ranked(name, scores[name], tables[name], values[name]) for name in tables]}, scores
+    return {"releases": releases, "trophies": [ranked(name, scores[name], tables[name], *values[name]) for name in tables]}, scores
 
 
 def main() -> None:
