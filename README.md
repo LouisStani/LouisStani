@@ -4,5 +4,5 @@
 <img src="assets/about.svg" alt="founding engineer at a startup. on the side, i build tools. 19 · paris · station f · 42" width="100%">
 <a href="https://github.com/LouisStani/kindric"><img src="assets/project-kindric.svg" alt="kindric (v1.0.0): several claude code sessions, across several accounts, side by side. split panes, tabs, and sessions that talk to each other." width="100%"></a>
 <a href="https://github.com/LouisStani/hove"><img src="assets/project-hove.svg" alt="hove (in progress): one place to keep an eye on your whole homelab. see what runs, catch what breaks, fix it from your terminal." width="100%"></a>
-<a href="https://github.com/ryo-ma/github-profile-trophy"><img src="assets/trophies.svg" alt="github trophies: super committer (S): 1,700+ commits in 12 months, super puller (S): 290+ pull requests opened, first star (C): 4 stars on my projects, high repo creator (A): 20 repositories owned, intermediate dev (A): 2022 on github since then." width="100%"></a>
+<a href="https://github.com/ryo-ma/github-profile-trophy"><img src="assets/trophies.svg" alt="github trophies: super committer (S): 1,700+ commits in 12 months, super puller (S): 300+ pull requests opened, first star (C): 4 stars on my projects, high repo creator (A): 20 repositories owned, intermediate dev (A): 2022 on github since then." width="100%"></a>
 </div>
