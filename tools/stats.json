@@ -1,6 +1,6 @@
 {
   "releases": {
-    "kindric": "v1.0.0"
+    "kindric": "v1.1.0"
   },
   "trophies": [
     {
@@ -14,7 +14,7 @@
       "rank": "S",
       "name": "pull requests",
       "title": "super puller",
-      "number": "300+",
+      "number": "310+",
       "detail": "pull requests opened"
     },
     {
